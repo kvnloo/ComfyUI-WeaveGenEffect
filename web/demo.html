@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ComfyUI-WeaveGenEffect · Live WebGL2 Workbench</title>
+  <style>
+    :root {
+      --bg: #0b0d13;
+      --surface: #121622;
+      --surface-2: #181d2c;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text: #eef2ff;
+      --muted: #93a0bd;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --danger: #f87171;
+      --warn: #facc15;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 12% 0%, #151b31 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: var(--sans);
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 13, 19, 0.85);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #60a5fa, #34d399);
+      box-shadow: 0 0 14px rgba(96, 165, 250, 0.75);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .brand span {
+      color: var(--muted);
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+    }
+    .status-pill.ok { background: rgba(52, 211, 153, 0.14); color: #4ade80; border-color: rgba(52, 211, 153, 0.35); }
+    .status-pill.warn { background: rgba(250, 204, 21, 0.14); color: #fde047; border-color: rgba(250, 204, 21, 0.35); }
+    .status-pill.err { background: rgba(248, 113, 113, 0.16); color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); }
+
+    .preset-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(18, 22, 34, 0.65);
+    }
+
+    .preset-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 550;
+      cursor: pointer;
+      transition: all 120ms ease;
+    }
+    .preset-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .preset-btn.active {
+      background: rgba(96, 165, 250, 0.18);
+      border-color: rgba(96, 165, 250, 0.55);
+      color: #dbeafe;
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(420px, 1.15fr) minmax(360px, 0.85fr);
+      gap: 18px;
+      padding: 18px 22px 24px;
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #07090e;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    #preview-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #232a40; }
+
+    .inline-range {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .inline-range input[type="range"] {
+      width: 120px;
+      accent-color: var(--accent);
+    }
+
+    .controls-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .param-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 10px;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .param-label {
+      font-size: 12px;
+      font-weight: 550;
+      color: #e2e8f0;
+    }
+    .param-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #93c5fd;
+    }
+    .param-slider {
+      grid-column: 1 / -1;
+      width: 100%;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .param-vec {
+      grid-column: 1 / -1;
+      display: grid;
+      gap: 5px;
+    }
+    .param-vec-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .param-vec-line input { flex: 1; accent-color: var(--accent); }
+
+    textarea#shader-editor {
+      width: 100%;
+      min-height: 290px;
+      resize: vertical;
+      background: #0a0d15;
+      color: #dbeafe;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.48;
+      tab-size: 4;
+      outline: none;
+    }
+    textarea#shader-editor:focus {
+      border-color: rgba(96, 165, 250, 0.6);
+    }
+
+    .diag-box {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .diag-box.err {
+      display: block;
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+    .diag-box.warn {
+      display: block;
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      color: #fef08a;
+    }
+
+    pre.manifest {
+      margin: 0;
+      padding: 10px 12px;
+      background: #0a0d15;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #a5b4fc;
+      max-height: 150px;
+      overflow: auto;
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>ComfyUI-WeaveGenEffect</h1>
+        <span>V3 Schema + Nodes 2.0 · Live GLSL 300 es Workbench</span>
+      </div>
+    </div>
+    <div id="status-pill" class="status-pill ok">VALID · 60 FPS</div>
+  </header>
+
+  <div class="preset-strip" id="preset-strip"></div>
+
+  <main>
+    <div class="col-stack">
+      <section class="card">
+        <div class="card-head">
+          <span id="preset-title">Live WebGL2 Preview</span>
+          <span id="time-readout" style="font-family: var(--mono); color: #93c5fd;">u_time: 0.00s (drag canvas to scrub)</span>
+        </div>
+        <div class="card-body">
+          <div class="canvas-stage">
+            <canvas id="preview-canvas" width="768" height="576"></canvas>
+          </div>
+          <div class="toolbar">
+            <button id="btn-play" class="btn" type="button">Pause</button>
+            <label class="btn" for="file-upload">Load Image…</label>
+            <input id="file-upload" type="file" accept="image/*" style="display:none" />
+            <button id="btn-testcard" class="btn" type="button">Studio Test Card</button>
+            <div class="inline-range">
+              <span>Split Before/After</span>
+              <input id="split-range" type="range" min="0" max="1" step="0.01" value="0" />
+            </div>
+          </div>
+          <div id="preset-desc" style="font-size: 12px; color: var(--muted);"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span>Live GLSL Editor (`// @param` → instant UI + GPU recompile)</span>
+          <span style="font-family: var(--mono); color: var(--muted);">glsl_webgl2</span>
+        </div>
+        <div class="card-body">
+          <div id="diag-box" class="diag-box"></div>
+          <textarea id="shader-editor" spellcheck="false"></textarea>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-stack">
+      <section class="card">
+        <div class="card-head">
+          <span>Auto-Generated `@param` Controls</span>
+          <button id="btn-reset" class="btn" type="button">Reset Defaults</button>
+        </div>
+        <div class="card-body">
+          <div id="controls-list" class="controls-list"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span>Live `overrides_json` &amp; `params_json` Manifest</span>
+          <span style="font-family: var(--mono); color: var(--muted);">ComfyUI Node Sync</span>
+        </div>
+        <div class="card-body">
+          <pre id="overrides-json" class="manifest">{}</pre>
+          <pre id="params-json" class="manifest">[]</pre>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    import { validateShader, resolveParamValues } from "./js/param_parser.js";
+    import { WeaveWebGL2Preview, createStudioTestCardCanvas } from "./js/webgl_preview.js";
+    import { WEAVE_PRESETS } from "./js/presets.js";
+
+    const canvas = document.getElementById("preview-canvas");
+    const presetStrip = document.getElementById("preset-strip");
+    const presetTitle = document.getElementById("preset-title");
+    const presetDesc = document.getElementById("preset-desc");
+    const editor = document.getElementById("shader-editor");
+    const controlsList = document.getElementById("controls-list");
+    const statusPill = document.getElementById("status-pill");
+    const diagBox = document.getElementById("diag-box");
+    const overridesPre = document.getElementById("overrides-json");
+    const paramsPre = document.getElementById("params-json");
+    const timeReadout = document.getElementById("time-readout");
+    const btnPlay = document.getElementById("btn-play");
+    const btnReset = document.getElementById("btn-reset");
+    const btnTestCard = document.getElementById("btn-testcard");
+    const fileUpload = document.getElementById("file-upload");
+    const splitRange = document.getElementById("split-range");
+
+    let activePresetId = WEAVE_PRESETS[0].id;
+    let currentParams = [];
+    let currentOverrides = {};
+
+    const preview = new WeaveWebGL2Preview(canvas, {
+      enableSplitCompare: true,
+      onTimeChange: (t) => {
+        timeReadout.textContent = `u_time: ${t.toFixed(2)}s (drag canvas to scrub)`;
+      },
+    });
+    preview.start();
+
+    function updateManifestViews() {
+      overridesPre.textContent = JSON.stringify(currentOverrides, null, 2);
+      paramsPre.textContent = JSON.stringify(currentParams, null, 2);
+      preview.setOverrides(resolveParamValues(currentParams, currentOverrides));
+    }
+
+    function renderControls(params) {
+      controlsList.innerHTML = "";
+      for (const p of params) {
+        const row = document.createElement("div");
+        row.className = "param-row";
+
+        const label = document.createElement("span");
+        label.className = "param-label";
+        label.textContent = p.label || p.name;
+        row.appendChild(label);
+
+        const val = Object.prototype.hasOwnProperty.call(currentOverrides, p.name)
+          ? currentOverrides[p.name]
+          : p.default;
+
+        if (p.type === "float" || p.type === "int") {
+          const meta = document.createElement("span");
+          meta.className = "param-meta";
+          meta.textContent = p.type === "int" ? String(Math.round(Number(val))) : Number(val).toFixed(2);
+          row.appendChild(meta);
+
+          const slider = document.createElement("input");
+          slider.type = "range";
+          slider.className = "param-slider";
+          slider.min = String(p.min ?? 0);
+          slider.max = String(p.max ?? (p.type === "int" ? 10 : 1));
+          slider.step = String(p.step ?? (p.type === "int" ? 1 : 0.01));
+          slider.value = String(val);
+          slider.addEventListener("input", () => {
+            const next = p.type === "int" ? Math.round(Number(slider.value)) : Number(slider.value);
+            currentOverrides[p.name] = next;
+            meta.textContent = p.type === "int" ? String(next) : next.toFixed(2);
+            updateManifestViews();
+          });
+          row.appendChild(slider);
+        } else if (p.type === "color") {
+          const wrap = document.createElement("div");
+          wrap.style.cssText = "display:flex;align-items:center;gap:8px;";
+          const meta = document.createElement("span");
+          meta.className = "param-meta";
+          const hex = typeof val === "string" && val.startsWith("#") ? val : p.default;
+          meta.textContent = hex;
+          const picker = document.createElement("input");
+          picker.type = "color";
+          picker.value = hex;
+          picker.style.cssText = "width:34px;height:22px;border:none;background:transparent;cursor:pointer;";
+          picker.addEventListener("input", () => {
+            currentOverrides[p.name] = picker.value.toLowerCase();
+            meta.textContent = picker.value.toLowerCase();
+            updateManifestViews();
+          });
+          wrap.appendChild(meta);
+          wrap.appendChild(picker);
+          row.appendChild(wrap);
+        } else if (p.type === "bool") {
+          const wrap = document.createElement("div");
+          wrap.style.cssText = "display:flex;align-items:center;gap:8px;";
+          const meta = document.createElement("span");
+          meta.className = "param-meta";
+          meta.textContent = val ? "ON" : "OFF";
+          const toggle = document.createElement("input");
+          toggle.type = "checkbox";
+          toggle.checked = Boolean(val);
+          toggle.style.cssText = "width:16px;height:16px;accent-color:#34d399;cursor:pointer;";
+          toggle.addEventListener("change", () => {
+            currentOverrides[p.name] = toggle.checked;
+            meta.textContent = toggle.checked ? "ON" : "OFF";
+            updateManifestViews();
+          });
+          wrap.appendChild(meta);
+          wrap.appendChild(toggle);
+          row.appendChild(wrap);
+        } else if (p.type === "vec2" || p.type === "vec3") {
+          const dims = p.type === "vec2" ? 2 : 3;
+          const axes = ["X", "Y", "Z"];
+          const vec = Array.isArray(val) ? [...val] : [...p.default];
+          const meta = document.createElement("span");
+          meta.className = "param-meta";
+          meta.textContent = vec.map((n) => Number(n).toFixed(2)).join(", ");
+          row.appendChild(meta);
+
+          const vecWrap = document.createElement("div");
+          vecWrap.className = "param-vec";
+          for (let i = 0; i < dims; i++) {
+            const line = document.createElement("div");
+            line.className = "param-vec-line";
+            const ax = document.createElement("span");
+            ax.textContent = axes[i];
+            const sl = document.createElement("input");
+            sl.type = "range";
+            sl.min = String(p.min ?? -1);
+            sl.max = String(p.max ?? 1);
+            sl.step = String(p.step ?? 0.01);
+            sl.value = String(vec[i] ?? 0);
+            sl.addEventListener("input", () => {
+              vec[i] = Number(sl.value);
+              currentOverrides[p.name] = [...vec];
+              meta.textContent = vec.map((n) => Number(n).toFixed(2)).join(", ");
+              updateManifestViews();
+            });
+            line.appendChild(ax);
+            line.appendChild(sl);
+            vecWrap.appendChild(line);
+          }
+          row.appendChild(vecWrap);
+        }
+
+        controlsList.appendChild(row);
+      }
+    }
+
+    function compileAndSync(code, resetOverrides = false) {
+      const report = validateShader(code, "glsl_webgl2");
+      currentParams = report.params;
+
+      if (resetOverrides) {
+        currentOverrides = {};
+      }
+      const validNames = new Set(currentParams.map((p) => p.name));
+      for (const k of Object.keys(currentOverrides)) {
+        if (!validNames.has(k)) delete currentOverrides[k];
+      }
+      for (const p of currentParams) {
+        if (!Object.prototype.hasOwnProperty.call(currentOverrides, p.name)) {
+          currentOverrides[p.name] = Array.isArray(p.default) ? [...p.default] : p.default;
+        }
+      }
+
+      renderControls(currentParams);
+
+      let glErr = null;
+      if (report.valid) {
+        const res = preview.compile(code, report.params, report.uniforms);
+        if (!res.ok) glErr = res.error;
+      }
+
+      const allErrors = [...report.errors];
+      if (glErr) allErrors.push({ code: "WEBGL2_COMPILE_ERROR", message: glErr });
+
+      if (allErrors.length > 0) {
+        statusPill.className = "status-pill err";
+        statusPill.textContent = `ERROR · ${allErrors.length} issue${allErrors.length === 1 ? "" : "s"}`;
+        diagBox.className = "diag-box err";
+        diagBox.textContent = allErrors
+          .map((e) => `[${e.code}]${e.line ? ` L${e.line}` : ""}: ${e.message}`)
+          .join("\n");
+      } else if (report.warnings.length > 0) {
+        statusPill.className = "status-pill warn";
+        statusPill.textContent = `WARN · ${currentParams.length} params`;
+        diagBox.className = "diag-box warn";
+        diagBox.textContent = report.warnings
+          .map((w) => `[${w.code}]${w.line ? ` L${w.line}` : ""}: ${w.message}`)
+          .join("\n");
+      } else {
+        statusPill.className = "status-pill ok";
+        statusPill.textContent = `VALID · ${currentParams.length} params · WebGL2`;
+        diagBox.className = "diag-box";
+        diagBox.textContent = "";
+      }
+
+      updateManifestViews();
+    }
+
+    function selectPreset(presetId) {
+      const preset = WEAVE_PRESETS.find((p) => p.id === presetId) || WEAVE_PRESETS[0];
+      activePresetId = preset.id;
+      presetTitle.textContent = `Live WebGL2 Preview · ${preset.title}`;
+      presetDesc.textContent = preset.description;
+      editor.value = preset.glsl_webgl2;
+      for (const btn of presetStrip.querySelectorAll(".preset-btn")) {
+        btn.classList.toggle("active", btn.dataset.presetId === preset.id);
+      }
+      compileAndSync(preset.glsl_webgl2, true);
+    }
+
+    for (const preset of WEAVE_PRESETS) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-btn";
+      btn.dataset.presetId = preset.id;
+      btn.textContent = preset.title;
+      btn.addEventListener("click", () => selectPreset(preset.id));
+      presetStrip.appendChild(btn);
+    }
+
+    let editTimer = null;
+    editor.addEventListener("input", () => {
+      clearTimeout(editTimer);
+      editTimer = setTimeout(() => compileAndSync(editor.value, false), 140);
+    });
+
+    btnPlay.addEventListener("click", () => {
+      preview.setPlaying(!preview.playing);
+      btnPlay.textContent = preview.playing ? "Pause" : "Play";
+    });
+
+    btnReset.addEventListener("click", () => compileAndSync(editor.value, true));
+    btnTestCard.addEventListener("click", () => {
+      preview.setImage(createStudioTestCardCanvas(canvas.width, canvas.height));
+    });
+
+    splitRange.addEventListener("input", () => {
+      preview.setSplitRatio(Number(splitRange.value));
+    });
+
+    fileUpload.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        preview.setImage(img);
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    });
+
+    selectPreset(WEAVE_PRESETS[0].id);
+  </script>
+</body>
+</html>
