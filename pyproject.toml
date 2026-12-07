@@ -7,7 +7,7 @@ name = "comfyui-weave-gen-effect"
 version = "0.1.0"
 description = "ComfyUI V3 Schema + Nodes 2.0 inline LLM-to-GLSL/TSL shader effect node ('Gen Effect')"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",
@@ -22,6 +22,9 @@ dev = [
     "pytest>=8.0",
     "moderngl>=5.10",
 ]
+
+[tool.setuptools.packages.find]
+include = ["comfyui_weave_gen_effect*"]
 
 [tool.comfy]
 PublisherId = "kvnloo"
